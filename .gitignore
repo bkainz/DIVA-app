@@ -9,3 +9,18 @@ dist/
 # public test slides are large and keep their own licenses; only the list of sources is tracked
 data/sample-slides/*
 !data/sample-slides/SOURCES.md
+
+# Local slide material and web viewer indexes
+*.npz
+*.ndpi
+*.svs
+*.mrxs
+*.scn
+*.dcm
+*.tiff
+*.tif
+*.geojson
+*.safetensors
+*.pt
+*.pth
+*.sock

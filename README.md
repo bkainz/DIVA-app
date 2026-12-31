@@ -1,3 +1,20 @@
+## Browser edition · DIVA Tissue Explorer
+
+This fork adds an offline web viewer to the original desktop workbench. Pan and zoom a pyramid, pick a tissue field, inspect similar regions across slides, compare encoders, display similarity and PCA overlays, measure distances and export drawn regions as GeoJSON. The viewer listens on loopback. The server opens only the slides you name.
+
+**[Browser guide and SSH instructions](docs/browser.md)** · **[Use your own foundation model](docs/custom-embeddings.md)**
+
+Try an invented slide in a fresh Python 3.14 environment.
+
+```bash
+python -m pip install -r requirements-web.txt
+python -m diva_web --demo
+```
+
+Open the private link printed in your terminal. The demo uses a procedural pattern and simple visual descriptors. Real foundation model search uses local weights or a local embedding index. The original Windows application and its documentation follow below.
+
+---
+
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/logo-dark.svg">
