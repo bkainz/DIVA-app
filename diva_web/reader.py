@@ -19,8 +19,8 @@ from workbench.slides import TILE, RealSlide
 class Slide:
     """One reader shared by the tile workers, with a safe shutdown barrier."""
 
-    def __init__(self, path):
-        self._slide = RealSlide(path)
+    def __init__(self, path, *, reader=RealSlide):
+        self._slide = reader(path)
         self._lock = threading.Condition()
         self._users = 0
         self._closed = False
@@ -131,12 +131,12 @@ class Slide:
         return dest
 
 
-def make_demo(path):
+def make_demo(path, *, seed=360):
     """Write a deterministic, entirely invented pattern as a tiled TIFF."""
     import numpy as np
     from tifffile import TiffWriter
 
-    rng = random.Random(360)
+    rng = random.Random(seed)
     w, h = 3072, 2048
     img = Image.new("RGB", (w, h), "#fffaf9")
     draw = ImageDraw.Draw(img)

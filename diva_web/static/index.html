@@ -5,7 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>DIVA · Tissue explorer</title>
     <link rel="stylesheet" href="/ui.css" />
+    <link rel="stylesheet" href="/align.css" />
+    <link rel="stylesheet" href="/cells.css" />
+    <script defer src="/heat.js"></script>
+    <script defer src="/cells.js"></script>
+    <link rel="stylesheet" href="/intake.css" />
+    <script defer src="/intake.js"></script>
     <script defer src="/app.js"></script>
+    <script defer src="/align.js"></script>
   </head>
   <body>
     <header>
@@ -16,27 +23,62 @@
             d="M5 8Q6 3 12 3H21A18 18 0 1 1 21 39H12Q5 39 5 32V24H15V29H21A8 8 0 1 0 21 13H5Z"
           />
           <circle fill="#a5a9ff" cx="10" cy="18.5" r="3.6" /></svg
-        >DIVA
+        ><span id="brandName">DIVA</span>
       </div>
-      <span class="divider"></span><strong>Tissue explorer</strong><span id="study"></span>
-      <span class="grow"></span><span class="status"><i></i>Local session</span>
-      <button id="info" title="Guide and shortcuts" aria-label="Guide and shortcuts" data-icon="help">
+      <span class="divider"></span><strong>Tissue explorer</strong
+      ><span id="study"></span> <span class="grow"></span
+      ><span class="status"><i></i>Local session</span>
+      <button
+        id="align"
+        data-icon="pair"
+        title="Compare slides and align landmarks"
+      >
+        Compare
+      </button>
+      <button
+        id="info"
+        title="Guide and shortcuts"
+        aria-label="Guide and shortcuts"
+        data-icon="help"
+      >
         Guide
       </button>
-      <button id="export" title="Export measurements and annotations for this slide" data-icon="export">
+      <button
+        id="export"
+        title="Export measurements and annotations for this slide"
+        data-icon="export"
+      >
         GeoJSON
       </button>
     </header>
     <div id="work">
       <aside id="left">
-        <div class="section slidesTitle"><b>Slides</b><span id="nSlides" class="pill"></span></div>
+        <button id="intakeOpen" hidden>My patients</button>
+        <label id="casePanel" hidden
+          >Example patients<select
+            id="cases"
+            aria-label="Example patients"
+          ></select
+        ></label>
+        <div id="caseInfo" hidden></div>
+        <div class="section slidesTitle">
+          <b>Slides</b><span id="nSlides" class="pill"></span>
+        </div>
         <div id="slides"></div>
         <div class="section">
-          <b>Overlays</b><button id="hide" title="Toggle overlays (H)">Hide all</button>
+          <b>Overlays</b
+          ><button id="hide" title="Toggle overlays (H)">Hide all</button>
         </div>
+        <div id="coverage" role="status" hidden></div>
+        <label id="bookmarks" hidden
+          ><input type="checkbox" id="reviewBoxes" />Review boundaries</label
+        >
         <div id="layers"></div>
         <div id="layerNote"></div>
-        <div id="hint">Select an overlay name to jump to a finding. Use the eye to change visibility.</div>
+        <div id="hint">
+          Select an overlay name to jump to a finding. Use the eye to change
+          visibility.
+        </div>
       </aside>
       <main>
         <div id="tools">
@@ -47,8 +89,19 @@
             aria-label="Slides"
           ></button>
           <div class="toolsGroup">
-            <button id="pan" data-tool="pan" data-icon="hand" title="Pan (V)" aria-label="Pan"></button>
-            <button id="pick" data-tool="pick" data-icon="search" title="Select a reference patch (S)">
+            <button
+              id="pan"
+              data-tool="pan"
+              data-icon="hand"
+              title="Pan (V)"
+              aria-label="Pan"
+            ></button>
+            <button
+              id="pick"
+              data-tool="pick"
+              data-icon="search"
+              title="Select a reference patch (S)"
+            >
               Find similar
             </button>
             <button
@@ -65,7 +118,12 @@
               title="Draw region (B)"
               aria-label="Draw region"
             ></button>
-            <button id="undo" data-icon="undo" title="Undo last drawing" aria-label="Undo"></button>
+            <button
+              id="undo"
+              data-icon="undo"
+              title="Undo last drawing"
+              aria-label="Undo"
+            ></button>
           </div>
           <select id="category" aria-label="Annotation class" hidden></select>
           <span class="grow"></span>
@@ -74,8 +132,17 @@
             ><button id="zoom" title="Native resolution">1×</button
             ><button data-icon="plus" id="plus" aria-label="Zoom in"></button>
           </div>
-          <button id="fit" data-icon="fit" title="Fit whole slide (F)" aria-label="Fit whole slide"></button>
-          <button id="showInspector" data-icon="search" aria-label="Search results"></button>
+          <button
+            id="fit"
+            data-icon="fit"
+            title="Fit whole slide (F)"
+            aria-label="Fit whole slide"
+          ></button>
+          <button
+            id="showInspector"
+            data-icon="search"
+            aria-label="Search results"
+          ></button>
         </div>
         <div id="stage">
           <canvas
@@ -85,13 +152,40 @@
           ></canvas>
           <div class="float current">
             <strong id="activeSlide"></strong><span id="fieldLabel"></span
-            ><button id="previous" data-icon="left" aria-label="Previous region"></button
-            ><button id="next" data-icon="right" aria-label="Next region"></button>
+            ><button
+              id="previous"
+              data-icon="left"
+              aria-label="Previous region"
+            ></button
+            ><button
+              id="next"
+              data-icon="right"
+              aria-label="Next region"
+            ></button>
           </div>
-          <button id="home" class="float" data-icon="target">Starting field</button>
+          <div class="float viewChoice">
+            <button
+              id="overview"
+              data-icon="fit"
+              title="Fit all slide tissue (F)"
+            >
+              Whole slide
+            </button>
+            <button
+              id="home"
+              data-icon="target"
+              title="Return to the first review bookmark"
+            >
+              Review field
+            </button>
+          </div>
           <div id="compareView" hidden>
             <div id="compareTitle"></div>
-            <button id="closeCompare" aria-label="Close comparison" data-icon="close"></button>
+            <button
+              id="closeCompare"
+              aria-label="Close comparison"
+              data-icon="close"
+            ></button>
             <div id="pair"></div>
           </div>
           <div id="hover" hidden></div>
@@ -100,19 +194,41 @@
             <div></div>
           </div>
           <div id="navigator" class="float">
-            <canvas id="mini" aria-label="Overview. Click to navigate."></canvas>
+            <canvas
+              id="mini"
+              aria-label="Overview. Click to navigate."
+            ></canvas>
           </div>
+          <div id="mapKey" class="float" hidden></div>
           <div id="notice" role="status" hidden></div>
         </div>
         <div id="maps">
           <div class="switch" id="mapmode">
-            <button data-map="plain">Tissue</button><button data-map="sim">Similarity</button
+            <button data-map="plain">Tissue</button
+            ><button data-map="sim">Similarity</button
             ><button data-map="pca">Features</button>
           </div>
-          <div id="legend" hidden><span id="low"></span><i></i><span id="high"></span></div>
-          <span id="pcaLabel" hidden>PC 1 · 2 · 3</span><span class="grow"></span>
+          <select id="resolution" aria-label="Map resolution" hidden></select>
+          <label
+            id="smoothWrap"
+            hidden
+            title="Blend nearby scores and fade near-white glass"
+            ><input type="checkbox" checked id="smooth" />Smooth</label
+          >
+          <div id="legend" hidden>
+            <span id="low"></span><i></i><span id="high"></span>
+          </div>
+          <span id="pcaLabel" hidden>PC 1 · 2 · 3</span
+          ><span class="grow"></span>
           <label id="blend" hidden
-            >Opacity <input id="opacity" aria-label="Map opacity" type="range" min="0" max="100" value="60"
+            >Opacity
+            <input
+              id="opacity"
+              aria-label="Map opacity"
+              type="range"
+              min="0"
+              max="100"
+              value="78"
           /></label>
           <span id="mpp"></span>
         </div>
@@ -120,41 +236,71 @@
       <aside id="right">
         <div class="section">
           <b>Model explorer</b
-          ><button data-icon="close" id="closeInspector" aria-label="Close explorer"></button>
+          ><button
+            data-icon="close"
+            id="closeInspector"
+            aria-label="Close explorer"
+          ></button>
         </div>
         <div class="inset">
           <select id="model" aria-label="Foundation model"></select>
           <div id="stats"></div>
           <div class="switch" id="tabs">
-            <button data-tab="matches">Matches</button><button data-tab="models">Models</button
+            <button data-tab="matches">Matches</button
+            ><button data-tab="models">Models</button
             ><button data-tab="findings">Findings</button>
+            <button data-tab="cells">Cells</button
+            ><button data-tab="contrast">Predict</button>
           </div>
+        </div>
+        <div id="cells" hidden></div>
+        <div id="contrast" class="inset" hidden>
+          <h3>Which fields favour A or B?</h3>
+          <p>
+            Assign slides to two groups. Each prediction leaves out the slide’s
+            own group of related specimens. Use at least two independent
+            examples per class.
+          </p>
+          <div id="assign"></div>
+          <button id="fitContrast">Fit and map</button>
+          <div id="report" role="status"></div>
+          <p>
+            Exploratory nearest-centroid classifier. Related slides must have a
+            shared specimen key supplied by the host. Stain or scanner
+            differences can drive the result.
+          </p>
         </div>
         <div id="matches">
           <div id="reference">
             <button id="referenceImg" title="Return to reference"></button>
             <div class="grow">
-              <small>REFERENCE</small><strong id="refLabel"></strong><span id="refSize"></span
+              <small>REFERENCE</small><strong id="refLabel"></strong
+              ><span id="refSize"></span
               ><button id="change" data-icon="target">Pick again</button>
             </div>
           </div>
           <div class="searchSettings">
             <select id="scope" aria-label="Search scope">
               <option value="other">Other slides</option>
+              <option value="related" hidden disabled>Same biopsy</option>
               <option value="all">All slides</option>
               <option value="same">This slide</option>
             </select>
-            <label title="Subtract each slide’s mean embedding before computing cosine similarity"
-              ><input type="checkbox" id="centered" checked /> Centre features</label
+            <label
+              title="Subtract each slide’s mean embedding before computing cosine similarity"
+              ><input type="checkbox" id="centered" checked /> Centre
+              features</label
             >
           </div>
-          <div class="resultsLabel"><b id="matchesLabel">Closest matches</b><span>Cosine ↓</span></div>
+          <div class="resultsLabel">
+            <b id="matchesLabel">Closest matches</b><span>Cosine ↓</span>
+          </div>
           <div id="results"></div>
         </div>
         <div id="models" class="inset" hidden>
           <div id="modelNote">
-            Same reference field, ranked separately by each encoder. Compare ranks within the same field grid.
-            Cosines are model-specific.
+            Same reference field, ranked separately by each encoder. Compare
+            ranks within the same field grid. Cosines are model-specific.
           </div>
           <div id="rows"></div>
         </div>
@@ -162,6 +308,7 @@
           <div class="inset">
             <select id="findingType" aria-label="Finding type"></select>
             <div id="findingDesc"></div>
+            <button id="mapFinding">Find similar to this finding</button>
             <div id="findingList"></div>
           </div>
         </div>
@@ -173,33 +320,66 @@
       <small>LOCAL RESEARCH VIEWER</small>
       <h2>Explore tissue with DIVA</h2>
       <p id="provenance"></p>
-      <h3>Find a matching field</h3>
+      <h3>Whole slide and review fields</h3>
       <p>
-        Double-click tissue, or use <b>Find similar</b>. The outlined square is the nearest indexed field. The
-        model ranks fields by cosine similarity, excluding overlapping results. Models compares each encoder
-        at this exact field. Choose a match to see it on the slide. Use the split icon for a side-by-side
-        comparison.
+        Where a host supplies biopsy panels, select a patient to see the slides
+        from one biopsy. A number after a stain distinguishes repeat slides.
+        Same biopsy searches the other slides in the reference biopsy. Other
+        patients excludes that entire patient. A match is based on appearance
+        and may represent a different structure.
       </p>
       <p>
-        <b>Centre features</b> subtracts each slide’s mean embedding before comparison. Switch it off to
-        inspect raw features, which may be sensitive to stain. A cosine score is not a probability.
+        Press <b>F</b> to see the whole slide. Review fields are bookmarks. The
+        teal dashed outline shows a review boundary. A separate coverage label
+        shows where a segmentation model has run. The whole-slide view does not
+        extend partial annotations or change the search area.
+      </p>
+      <h3>Find a matching field</h3>
+      <p>
+        Click tissue in Similarity, double-click in Tissue, or use
+        <b>Find similar</b>. A circle marks a token query. A square marks the
+        nearest indexed field when using field scores. The model ranks fields by
+        cosine similarity, excluding overlapping results. Models compares each
+        encoder at this exact field. Choose a match to see it on the slide. Use
+        the split icon for a side-by-side comparison.
+      </p>
+      <p>
+        <b>Centre features</b> subtracts each slide’s mean embedding before
+        comparison. Switch it off to inspect raw features, which may be
+        sensitive to stain. A cosine score is not a probability.
       </p>
       <h3>Read the maps</h3>
       <p>
-        <b>Similarity</b> colours indexed tissue from dark purple (median or lower) to yellow (most similar).
-        <b>Features</b> shows the first three shared principal components of slide-centred embeddings as red,
-        green and blue. Uncoloured areas have no indexed samples. Neither map is a diagnosis or an attention
-        map.
+        <b>Similarity</b> runs from purple to yellow. Tokens compare a small
+        neighbourhood of your click with individual spatial embeddings on the
+        displayed slide. Fields compare whole patches and determine the Matches
+        list. The colour scale spans the displayed slide’s 5th to 99th
+        percentiles. Hover for the nearest measured score. Smooth blends
+        neighbours within one sampling step and fades near-white areas. Turn it
+        off to inspect the sample grid. Gaps can indicate missing samples or
+        background. <b>Features</b> maps three shared principal components of
+        slide-centred embeddings to RGB. These views show feature structure and
+        similarity, without assigning a diagnosis.
+      </p>
+      <h3>Compare and quantify</h3>
+      <p>
+        Compare opens two views. For provisional local matches, choose a
+        numbered region to centre both slides independently. Use only confirmed
+        corresponding tissue for registration. Cells estimates nuclei by shape
+        in a bounded region. Predict maps each field’s contribution to a
+        two-class slide classifier trained on your assignments. Results stay in
+        this tab.
       </p>
       <h3>Review a structure</h3>
       <p>
-        Use the eye icons to toggle layers or click a layer name to jump between findings. With the box or
-        ruler tool, drag directly on the slide. Drawings stay in this tab until reload. <b>GeoJSON</b> exports
-        your drawings for the current slide.
+        Use the eye icons to toggle layers or click a layer name to jump between
+        findings. With the box or ruler tool, drag directly on the slide.
+        Drawings stay in this tab until reload. <b>GeoJSON</b> exports your
+        drawings for the current slide.
       </p>
       <p class="keys">
-        V · Pan &nbsp; S · Search &nbsp; M · Measure &nbsp; B · Box<br />F · Whole slide &nbsp; H · Overlays
-        &nbsp; ← → · Findings &nbsp; Esc · Pan
+        V · Pan &nbsp; S · Search &nbsp; M · Measure &nbsp; B · Box<br />F ·
+        Whole slide &nbsp; H · Overlays &nbsp; ← → · Findings &nbsp; Esc · Pan
       </p>
     </dialog>
     <div id="loading">

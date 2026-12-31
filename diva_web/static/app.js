@@ -4,7 +4,8 @@ const paths = {
   help: "M12 22a10 10 0 1 1 0-20 10 10 0 0 1 0 20M9 9a3 3 0 1 1 4 2.8c-1 .4-1 1-1 2M12 17v.2",
   export: "M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5",
   hand: "M6 13V6a1.6 1.6 0 0 1 3.2 0v5-7a1.6 1.6 0 0 1 3.2 0v7-6a1.6 1.6 0 0 1 3.2 0v7-4a1.6 1.6 0 1 1 3.2 0v7a7 7 0 0 1-12 5l-4-6a1.6 1.6 0 0 1 2-2Z",
-  search: "M18 10a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0M16 16l5 5M7 10h7m-3.5-3.5v7",
+  search:
+    "M18 10a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0M16 16l5 5M7 10h7m-3.5-3.5v7",
   ruler: "M2 16 16 2l6 6L8 22ZM6 12l3 3m0-6 2 2m1-5 3 3m0-6 2 2",
   box: "M4 4h16v16H4zM1 4h6M4 1v6m13 13h6m-3-3v6",
   undo: "M8 3 3 8l5 5M4 8h10a6 6 0 1 1 0 12h-4",
@@ -15,7 +16,8 @@ const paths = {
   left: "M15 5l-7 7 7 7",
   right: "M9 5l7 7-7 7",
   close: "M5 5l14 14m0-14L5 19",
-  target: "M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0M12 1v5m0 12v5M1 12h5m12 0h5M12 12h.2",
+  target:
+    "M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0M12 1v5m0 12v5M1 12h5m12 0h5M12 12h.2",
   eye: "M2 12Q12-3 22 12 12 27 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0",
   blind: "M2 2l20 20M2 12Q6 6 7 7m3-2q7-1 12 7l-3 4M2 12q6 9 14 6",
   pair: "M2 4h8v16H2zM14 4h8v16h-8z",
@@ -30,7 +32,9 @@ function icon(name) {
     '"/>';
   return el;
 }
-document.querySelectorAll("[data-icon]").forEach((b) => b.prepend(icon(b.dataset.icon)));
+document
+  .querySelectorAll("[data-icon]")
+  .forEach((b) => b.prepend(icon(b.dataset.icon)));
 function el(tag, cls = "", text = "") {
   const e = document.createElement(tag);
   e.className = cls;
@@ -38,11 +42,15 @@ function el(tag, cls = "", text = "") {
   return e;
 }
 function selectOptions(element, rows) {
-  element.replaceChildren(...rows.map(([text, value]) => new Option(text, value)));
+  element.replaceChildren(
+    ...rows.map(([text, value]) => new Option(text, value)),
+  );
 }
+const workspaceKey =
+  new URLSearchParams(location.search).get("workspace") || "";
 const token = location.hash.slice(1) || sessionStorage.getItem("access");
 if (location.hash) {
-  history.replaceState(null, "", "/");
+  history.replaceState(null, "", "/" + location.search);
   sessionStorage.setItem("access", token);
 }
 async function api(url, data = null, asImage = false) {
@@ -57,11 +65,16 @@ async function api(url, data = null, asImage = false) {
     init.body = JSON.stringify(data);
     init.headers["Content-Type"] = "application/json";
   }
-  const response = await fetch("/api/" + url, init);
+  const scoped = workspaceKey && url.split("/")[0] !== "intake";
+  if (scoped && !/^[a-f0-9]{32}$/.test(workspaceKey))
+    throw new Error("Workspace");
+  const prefix = scoped ? "/api/workspaces/" + workspaceKey + "/" : "/api/";
+  const response = await fetch(prefix + url, init);
   if (!response.ok) {
     if (response.status === 401) {
       $("loading").hidden = false;
-      $("loadText").textContent = "Open the private link from your server terminal to start this session.";
+      $("loadText").textContent =
+        "Open the private link from your server terminal to start this session.";
     }
     throw new Error(String(response.status));
   }
@@ -182,7 +195,13 @@ function caption() {
   const s = slide();
   $("activeSlide").textContent = s.label;
   $("fieldLabel").textContent =
-    latestField || (s.fields.length ? "Field " + (field + 1) + " / " + s.fields.length : "Overview");
+    latestField ||
+    (s.fields.length && !s.fields[0].overview
+      ? "Review " + (field + 1) + " / " + s.fields.length
+      : "Overview");
+  $("home").hidden = !s.fields.length || !!s.fields[0].overview;
+  $("overview").classList.toggle("on", latestField === "Whole slide");
+  $("home").classList.toggle("on", !latestField);
 }
 function tile(l, x, y) {
   const key = [sid, l, x, y].join("/");
@@ -220,8 +239,16 @@ function drawLevel(l) {
     side = 512 * step;
   const [x0, y0] = world(0, 0),
     [x1, y1] = world(w, h);
-  for (let y = Math.max(0, Math.floor(y0 / side)); y * side < Math.min(y1, slide().h); y++)
-    for (let x = Math.max(0, Math.floor(x0 / side)); x * side < Math.min(x1, slide().w); x++) {
+  for (
+    let y = Math.max(0, Math.floor(y0 / side));
+    y * side < Math.min(y1, slide().h);
+    y++
+  )
+    for (
+      let x = Math.max(0, Math.floor(x0 / side));
+      x * side < Math.min(x1, slide().w);
+      x++
+    ) {
       const im = tile(l, x, y);
       if (!im) continue;
       const [u, v] = pos(x * side, y * side),
@@ -253,25 +280,25 @@ function paint() {
   if (overview) ctx.drawImage(overview, left, top, s.w * zoom, s.h * zoom);
   if (l + 1 < s.levels - 1) drawLevel(l + 1);
   drawLevel(l);
-  if (mode !== "plain" && (mode === "pca" || data)) {
-    ctx.save();
-    ctx.globalAlpha = Number($("opacity").value) / 100;
-    const side = m.stride * zoom;
-    for (let i = 0; i < m.xy[sid].length; i++) {
-      const [x, y] = pos(...m.xy[sid][i]);
-      if (x < -side || y < -side || x > w + side || y > h + side) continue;
-      const rgb = mapColour(sid, i);
-      ctx.fillStyle = "rgb(" + rgb.join(",") + ")";
-      ctx.fillRect(x - side / 2, y - side / 2, side + 0.35, side + 0.35);
-    }
-    ctx.restore();
+  if (surface) {
+    paintHeat(
+      ctx,
+      surface,
+      left * dpr,
+      top * dpr,
+      zoom * dpr,
+      zoom * dpr,
+      Number($("opacity").value) / 100,
+      smoothMode(),
+    );
   }
+  if (tab === "cells") drawCells();
   if (!hideAll) {
     for (const layer of s.layers) {
       if (hidden.has(layer.id)) continue;
       for (const obj of layer.objects) overlay(layer, obj);
     }
-    if (s.fields.length && s.fields[0].points?.length) {
+    if (s.fields.length && !s.fields[0].overview && $("reviewBoxes").checked) {
       ctx.save();
       ctx.setLineDash([6, 6]);
       ctx.strokeStyle = "#185c53b0";
@@ -283,7 +310,25 @@ function paint() {
       ctx.restore();
     }
   }
-  if (ref && sid === ref.slide) boxMark(ref, "#0e8b73", "Reference");
+  if (ref && sid === ref.slide && mode !== "contrast") {
+    if (mode === "sim" && useTokens() && anchor) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(
+        ...pos(...anchor),
+        Math.max(6, 1.5 * m.detailStride * zoom),
+        0,
+        2 * Math.PI,
+      );
+      ctx.strokeStyle = "#141421";
+      ctx.lineWidth = 5;
+      ctx.stroke();
+      ctx.strokeStyle = "white";
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      ctx.restore();
+    } else boxMark(ref, "#0e8b73", "Reference");
+  }
   if (chosen && sid === chosen.slide) boxMark(chosen, "#704fdf", "Match");
   if (focus) {
     const [x, y] = pos(...focus);
@@ -323,19 +368,7 @@ function paint() {
     g.drawImage(overview, 0, 0, mini.width, mini.height);
     const a = mini.width / s.w,
       b = mini.height / s.h;
-    if (mode !== "plain" && (mode === "pca" || data)) {
-      g.globalAlpha = 0.88;
-      m.xy[sid].forEach(([x, y], j) => {
-        g.fillStyle = "rgb(" + mapColour(sid, j).join(",") + ")";
-        g.fillRect(
-          (x - m.stride / 2) * a,
-          (y - m.stride / 2) * b,
-          Math.max(m.stride * a, 1.5),
-          Math.max(m.stride * b, 1.5),
-        );
-      });
-      g.globalAlpha = 1;
-    }
+    if (surface) paintHeat(g, surface, 0, 0, a, b, 0.92, smoothMode());
     const [x, y] = world(0, 0);
     const r = [x * a, y * b, (w * a) / zoom, (h * b) / zoom];
     g.strokeStyle = "#0c2431";
@@ -346,16 +379,13 @@ function paint() {
     g.strokeRect(...r);
   }
 }
-function mapColour(i, j) {
-  if (mode === "pca") return model().rgb[i][j];
-  const ratio = (data.scores[i][j] - data.lo) / Math.max(0.0001, data.hi - data.lo);
-  return lib.palette[clamp(Math.round(ratio * (lib.palette.length - 1)), 0, lib.palette.length - 1)];
-}
 function distance(px) {
   const m = slide().mpp;
   if (!m) return Math.round(px) + " px";
   const um = px * m;
-  return um >= 1000 ? Number((um / 1000).toFixed(2)) + " mm" : Number(um.toFixed(1)) + " µm";
+  return um >= 1000
+    ? Number((um / 1000).toFixed(2)) + " mm"
+    : Number(um.toFixed(1)) + " µm";
 }
 function textTag(t, x, y, bg) {
   ctx.font = "600 11px system-ui";
@@ -390,7 +420,7 @@ function overlay(layer, obj) {
     for (const [a, b] of obj.poly) ctx.lineTo(...pos(a, b));
     ctx.closePath();
     ctx.fillStyle = layer.color + "20";
-    ctx.fill();
+    if (layer.shape !== "boundary") ctx.fill();
   } else if (layer.shape === "cross") {
     ctx.moveTo(x - 8, y);
     ctx.lineTo(x + 8, y);
@@ -400,11 +430,14 @@ function overlay(layer, obj) {
     ctx.arc(x, y, layer.shape === "outer" ? 15 : 9, 0, Math.PI * 2);
   }
   if (obj.unsure || obj.cut) ctx.setLineDash([4, 3]);
-  ctx.strokeStyle = "#151c2abb";
-  ctx.lineWidth = obj.poly ? 3.5 : 4.8;
-  ctx.stroke();
+  const compact = obj.poly && zoom < 0.2 && layer.shape !== "boundary";
+  if (!compact) {
+    ctx.strokeStyle = "#151c2abb";
+    ctx.lineWidth = obj.poly ? 3.5 : 4.8;
+    ctx.stroke();
+  }
   ctx.strokeStyle = layer.color;
-  ctx.lineWidth = obj.poly ? 1.9 : 2.7;
+  ctx.lineWidth = compact ? Math.max(0.5, 8 * zoom) : obj.poly ? 1.9 : 2.7;
   ctx.stroke();
   ctx.restore();
 }
@@ -425,7 +458,12 @@ function drawMark(d) {
     ctx.moveTo(a, b);
     ctx.lineTo(c, e);
     ctx.stroke();
-    textTag(distance(Math.hypot(u - x, v - y)), (a + c) / 2, (b + e) / 2, "#214fb4");
+    textTag(
+      distance(Math.hypot(u - x, v - y)),
+      (a + c) / 2,
+      (b + e) / 2,
+      "#214fb4",
+    );
   }
   ctx.restore();
 }
@@ -433,43 +471,362 @@ function setTool(t) {
   tool = t;
   drag = null;
   canvas.classList.toggle("cross", t !== "pan");
-  document.querySelectorAll("[data-tool]").forEach((b) => b.classList.toggle("on", b.dataset.tool === t));
+  document
+    .querySelectorAll("[data-tool]")
+    .forEach((b) => b.classList.toggle("on", b.dataset.tool === t));
   $("category").hidden = t !== "box";
   $("hover").hidden = true;
   redraw();
 }
-function setMap(t) {
-  mode = t;
-  document.querySelectorAll("[data-map]").forEach((b) => b.classList.toggle("on", b.dataset.map === t));
-  $("blend").hidden = t === "plain";
-  $("pcaLabel").hidden = t !== "pca";
-  $("legend").hidden = t !== "sim" || !data;
-  if (data) {
-    $("low").textContent = data.lo.toFixed(2);
-    $("high").textContent = data.hi.toFixed(2);
+let mapSeq = 0,
+  surface = null,
+  values = null,
+  fine = true,
+  anchor = null;
+let prediction = null,
+  fitSeq = 0;
+const smoothMode = () => $("smooth").checked;
+const useTokens = () =>
+  mode === "sim" || mode === "pca" ? !!model().detailStride && fine : false;
+
+function contrastPalette() {
+  const colours = [];
+  for (let i = -64; i <= 64; i++) {
+    const t = Math.abs(i / 64),
+      end = i < 0 ? [255, 166, 42] : [0, 194, 255];
+    colours.push(
+      [15, 21, 33].map((c, k) => Math.round(c * (1 - t) + end[k] * t)),
+    );
   }
+  return colours;
+}
+function clearFit() {
+  fitSeq++;
+  prediction = null;
+  $("report").replaceChildren();
+  if (mode === "contrast") setMap("plain");
+}
+function setupContrast() {
+  lib.slides.forEach((s, i) => {
+    const row = el("label"),
+      pick = el("select");
+    selectOptions(pick, [
+      ["Skip", 0],
+      ["A", -1],
+      ["B", 1],
+    ]);
+    pick.onchange = clearFit;
+    row.append(document.createTextNode(i + 1 + " · " + displaySlide(i)), pick);
+    $("assign").append(row);
+  });
+  $("fitContrast").onclick = async () => {
+    clearFit();
+    const seq = fitSeq,
+      labels = Array.from(document.querySelectorAll("#assign select"), (n) =>
+        Number(n.value),
+      );
+    const report = $("report");
+    report.textContent = "Fitting held-out predictions…";
+    try {
+      const result = await api("contrast", { model: mid, labels });
+      if (seq !== fitSeq || tab !== "contrast") return;
+      prediction = result;
+      report.textContent =
+        "Held-out AUC " +
+        result.auc.toFixed(2) +
+        " · " +
+        result.groups +
+        " labelled groups";
+      report.append(
+        el(
+          "p",
+          "",
+          "Orange favours A. Blue favours B. The mean field margin gives the slide margin. Select a result to inspect it.",
+        ),
+      );
+      result.slides.forEach(({ margin }, i) => {
+        const b = el(
+          "button",
+          margin < 0 ? "a" : "b",
+          i + 1 + " · " + displaySlide(i),
+        );
+        b.append(
+          el(
+            "strong",
+            "",
+            (margin === 0 ? "Tie" : margin < 0 ? "A" : "B") +
+              "  " +
+              margin.toPrecision(3),
+          ),
+        );
+        b.onclick = () => {
+          switchSlide(i);
+          $("fit").click();
+          setMap("contrast");
+        };
+        report.append(b);
+      });
+      setMap("contrast");
+      $("fit").click();
+      report.scrollIntoView({ block: "nearest" });
+    } catch {
+      if (seq === fitSeq)
+        report.textContent =
+          "Assign at least two independent examples per class. Keep related slides in the same class.";
+    }
+  };
+}
+function fieldRange(scores) {
+  const a = Float64Array.from(scores).sort();
+  const lo = a[Math.floor((a.length - 1) * 0.05)],
+    hi = a[Math.ceil((a.length - 1) * 0.99)];
+  return hi > lo ? { lo, hi } : { lo: -1, hi: 1 };
+}
+async function refreshHeat() {
+  const seq = ++mapSeq,
+    m = model(),
+    detail = useTokens();
+  surface = values = null;
+  $("legend").hidden = $("mapKey").hidden = true;
+  $("resolution").hidden = mode === "plain" || mode === "contrast";
+  selectOptions($("resolution"), [
+    ...(m.detailStride
+      ? [["Tokens · " + Number(m.detailStride.toFixed(1)) + " px", "token"]]
+      : []),
+    ["Fields · " + m.stride + " px", "field"],
+  ]);
+  $("resolution").value = detail ? "token" : "field";
+  $("resolution").disabled = !m.detailStride;
+  $("smoothWrap").hidden = mode === "plain";
+  redraw();
+  if (
+    mode === "plain" ||
+    (mode === "sim" && !data) ||
+    (mode === "contrast" && !prediction)
+  )
+    return;
+  $("mapKey").hidden = false;
+  $("mapKey").textContent = "Preparing map…";
+  const layer = { xy: m.xy[sid], stride: m.stride, palette: lib.palette };
+  if (mode === "contrast") {
+    Object.assign(layer, {
+      scores: prediction.slides[sid].scores,
+      lo: -prediction.limit,
+      hi: prediction.limit,
+      palette: contrastPalette(),
+    });
+  } else if (detail) {
+    try {
+      const loc = anchor || (ref && m.xy[ref.slide][ref.point]);
+      const input = { model: mid, target: sid };
+      if (mode === "sim")
+        Object.assign(input, {
+          slide: ref.slide,
+          x: loc[0],
+          y: loc[1],
+          centered: $("centered").checked,
+        });
+      const result = await api(mode === "sim" ? "detail" : "features", input);
+      if (seq !== mapSeq) return;
+      Object.assign(layer, result);
+    } catch {
+      if (seq !== mapSeq) return;
+      $("mapKey").textContent =
+        "No token map here. Pick tissue or switch to Fields.";
+      return;
+    }
+  } else if (mode === "pca") layer.rgb = m.rgb[sid];
+  else {
+    layer.scores = data.scores[sid];
+    Object.assign(layer, fieldRange(layer.scores));
+  }
+  if (seq !== mapSeq) return;
+  if (mode === "sim") {
+    $("legend").hidden = false;
+    $("low").textContent = "≤ " + layer.lo.toFixed(2);
+    $("high").textContent = "≥ " + layer.hi.toFixed(2);
+    $("legend").title = "Cosine similarity · slide percentiles 5 to 99";
+  }
+  $("mapKey").textContent =
+    mode === "contrast"
+      ? "Orange · A     |     Blue · B    ·    field margin"
+      : layer.xy.length.toLocaleString("en") +
+        (detail ? " tokens" : " fields") +
+        " on slide · " +
+        (mode === "sim" ? "less → more similar" : "shared PCA · RGB");
+  values = layer;
+  surface = heatSurface(layer, smoothMode());
   redraw();
 }
+function setMap(t) {
+  mode = t;
+  document
+    .querySelectorAll("[data-map]")
+    .forEach((b) => b.classList.toggle("on", b.dataset.map === t));
+  $("blend").hidden = t === "plain";
+  $("pcaLabel").hidden = t !== "pca";
+  refreshHeat();
+}
+function pickHeat(i, x, y) {
+  if (mode !== "sim") setMap("sim");
+  search(i, x, y);
+}
+function nearestScore(x, y) {
+  if (!values?.scores) return "";
+  let j = -1,
+    best = (values.stride * 0.8) ** 2;
+  for (let i = 0; i < values.xy.length; i++) {
+    const p = values.xy[i],
+      d = (x - p[0]) ** 2 + (y - p[1]) ** 2;
+    if (d < best) {
+      best = d;
+      j = i;
+    }
+  }
+  if (j < 0) return "";
+  return (
+    (mode === "contrast"
+      ? "Field margin "
+      : useTokens()
+        ? "Token cosine "
+        : "Field cosine ") + values.scores[j].toFixed(3)
+  );
+}
 function setTab(t) {
+  if (t !== "contrast" && mode === "contrast") setMap("plain");
   tab = t;
-  document.querySelectorAll("[data-tab]").forEach((b) => b.classList.toggle("on", b.dataset.tab === t));
+  $("cells").hidden = t !== "cells";
+  $("contrast").hidden = t !== "contrast";
+  if (t === "cells") cellsTab();
+  if (t === "contrast" && prediction) setMap("contrast");
+  redraw();
+  document
+    .querySelectorAll("[data-tab]")
+    .forEach((b) => b.classList.toggle("on", b.dataset.tab === t));
   $("matches").hidden = t !== "matches";
   $("findings").hidden = t !== "findings";
   $("models").hidden = t !== "models";
   if (t === "findings") findings();
   if (t === "models") compareModels();
 }
+// A host can replace a complete overlay set in the background. Keep camera,
+// annotations and query intact. Never show an old ordinal as a new finding.
+async function loadOverlays(i) {
+  const s = lib.slides[i];
+  if (s.loading) return;
+  s.loading = true;
+  try {
+    const result = await api("overlays/" + i);
+    if (result.revision < s.revision) return;
+    const updated = !s.deferred;
+    for (const layer of result.layers) {
+      if (layer.defaultHidden && !knownLayers.has(layer.id))
+        hidden.add(layer.id);
+      knownLayers.add(layer.id);
+    }
+    Object.assign(s, result, { deferred: false });
+    if (i !== sid) return;
+    if (updated) {
+      if (focus) {
+        focus = null;
+        latestField = "Updated overlays";
+        caption();
+      }
+      toast("New overlay coverage available.");
+    }
+    layerCursor = {};
+    renderLayers();
+    redraw();
+  } catch {
+    if (i === sid) toast("Could not load overlays. Retrying shortly.");
+  } finally {
+    s.loading = false;
+  }
+}
+let checking = false;
+async function checkUpdates() {
+  if (document.hidden || checking) return;
+  checking = true;
+  try {
+    const info = await api("changes");
+    for (const [i, revision] of info.revisions.entries()) {
+      const s = lib.slides[i];
+      if (s.revision !== revision || s.deferred) {
+        if (i === sid) loadOverlays(i);
+        else s.deferred = true;
+      }
+    }
+    while (lib.models.length < info.strides.length) {
+      const i = lib.models.length;
+      const next = await api("models/" + i);
+      lib.models.push(next);
+      $("model").add(new Option(next.name, i));
+      toast(next.name + " is ready.");
+      if (tab === "models") compareModels();
+    }
+    info.strides.forEach((value, i) => {
+      if (lib.models[i].detailStride === value) return;
+      lib.models[i].detailStride = value;
+      if (i === mid) {
+        refreshHeat();
+        toast("Fine token maps are ready for this model.");
+      }
+    });
+  } catch {
+    /* Retry on the next tick. The last verified view stays available. */
+  } finally {
+    checking = false;
+  }
+}
+const groupMembers = (i) =>
+  lib.cases
+    ?.map((name, j) => (name === lib.cases[i] ? j : -1))
+    .filter((j) => j >= 0) || [];
+const grouped = (i) => !!lib.cases?.[i] && groupMembers(i).length > 1;
+const displaySlide = (i) =>
+  (lib.cases?.[i] ? lib.cases[i] + " · " : "") + lib.slides[i].label;
+function showCase(i) {
+  if (!lib.cases?.length) return;
+  const members = groupMembers(i),
+    isPanel = grouped(i);
+  $("cases").value = String(members[0]);
+  document
+    .querySelectorAll(".slide")
+    .forEach((node, j) => (node.hidden = !members.includes(j)));
+  $("nSlides").textContent = members.length;
+  $("caseInfo").hidden = false;
+  $("caseInfo").textContent = isPanel
+    ? "One biopsy · " +
+      new Set(members.map((j) => lib.slides[j].label.split(" · ")[0])).size +
+      " stains"
+    : lib.cases[i]
+      ? workspaceKey
+        ? "One biopsy · 1 slide"
+        : "Single example"
+      : "Separate review examples";
+}
+function setScopeFor(i, reset = false) {
+  const choice = $("scope").querySelector("[value=related]");
+  choice.disabled = choice.hidden = !grouped(i);
+  if (grouped(i) && reset) $("scope").value = "related";
+  if (!grouped(i) && $("scope").value === "related") $("scope").value = "other";
+}
 function switchSlide(i) {
   request++;
   sid = i;
+  showCase(i);
+  if (lib.slides.length) refreshHeat();
   field = 0;
   latestField = null;
   focus = null;
   layerCursor = {};
   drag = null;
   $("compareView").hidden = true;
-  document.querySelectorAll(".slide").forEach((n, j) => n.classList.toggle("on", i === j));
+  document
+    .querySelectorAll(".slide")
+    .forEach((n, j) => n.classList.toggle("on", i === j));
   $("undo").disabled = !marks().length;
+  if (slide().deferred) loadOverlays(i);
   renderLayers();
   caption();
   redraw();
@@ -477,7 +834,8 @@ function switchSlide(i) {
 function selectSlide(i) {
   switchSlide(i);
   home();
-  if (tab === "matches") initial();
+  if (tab === "matches" && mode !== "sim") initial();
+  if (tab === "cells") cellsTab();
   $("left").classList.remove("open");
   $("right").classList.remove("open");
 }
@@ -493,10 +851,13 @@ function slideList() {
       el(
         "small",
         "",
-        s.fields.length ? s.fields.length + " field" + (s.fields.length === 1 ? "" : "s") : "Whole slide",
+        s.fields.length && !s.fields[0].overview
+          ? s.fields.length + " bookmark" + (s.fields.length === 1 ? "" : "s")
+          : "Whole slide",
       ),
     );
-    b.append(img, label, el("em", "", String(i + 1).padStart(2, "0")));
+    const number = lib.cases?.length ? groupMembers(i).indexOf(i) + 1 : i + 1;
+    b.append(img, label, el("em", "", String(number).padStart(2, "0")));
     b.onclick = () => selectSlide(i);
     $("slides").append(b);
   });
@@ -506,6 +867,25 @@ function renderLayers() {
   const rows = $("layers");
   rows.replaceChildren();
   const layers = slide().layers.filter((l) => l.objects.length);
+  $("bookmarks").hidden =
+    !slide().fields.length || !!slide().fields[0].overview;
+  const coverage = $("coverage"),
+    source = layers.find((l) => l.coverage)?.coverage;
+  coverage.replaceChildren();
+  coverage.hidden = !source && !slide().deferred;
+  coverage.classList.toggle("complete", source?.scope === "slide");
+  if (slide().deferred) coverage.textContent = "Loading overlays…";
+  else if (source) {
+    const label = {
+      centre: "Local preview",
+      field: "Review field only",
+      slide: "Whole slide",
+    }[source.scope];
+    coverage.append(
+      el("strong", "", source.label + " · " + label),
+      document.createTextNode(source.detail),
+    );
+  }
   $("layerNote").textContent = layers.length
     ? "Contours and markers show separate sources. Dashed marks indicate uncertain or clipped findings."
     : "No reference overlays for this slide.";
@@ -529,7 +909,11 @@ function renderLayers() {
       redraw();
     };
     chip.style.borderColor = layer.color;
-    b.append(chip, document.createTextNode(layer.name), el("span", "count", layer.objects.length));
+    b.append(
+      chip,
+      document.createTextNode(layer.name),
+      el("span", "count", layer.objects.length),
+    );
     b.title = layer.detail;
     b.onclick = () => {
       hidden.delete(layer.id);
@@ -557,7 +941,9 @@ function jump(id, j) {
   if (!layer?.objects.length) return;
   const n = layer.objects.length;
   j = (j + n) % n;
+  const previous = layerCursor[id] || 0;
   layerCursor[id] = j;
+  if (Math.floor(previous / 100) !== Math.floor(j / 100)) findings();
   const o = layer.objects[j];
   hidden.delete(id);
   hideAll = false;
@@ -568,7 +954,9 @@ function jump(id, j) {
   caption();
   $("right").classList.remove("open");
   $("compareView").hidden = true;
-  document.querySelectorAll("#findingList .card").forEach((el, i) => el.classList.toggle("chosen", i === j));
+  document
+    .querySelectorAll("#findingList .card")
+    .forEach((el, i) => el.classList.toggle("chosen", i === j % 100));
   redraw();
 }
 function step(n) {
@@ -589,7 +977,8 @@ function findings() {
   const l = slide().layers.find((l) => l.id === $("findingType").value);
   $("findingList").replaceChildren();
   $("findingDesc").textContent =
-    l?.detail || "No imported findings on this slide. Draw boxes or measure distances on the slide.";
+    l?.detail ||
+    "No imported findings on this slide. Draw boxes or measure distances on the slide.";
   if (!l) return;
   const obs = new IntersectionObserver(
     (entries) => {
@@ -603,13 +992,34 @@ function findings() {
   );
   window.findingObserver?.disconnect();
   window.findingObserver = obs;
-  l.objects.forEach((o, j) => {
+  const selected = layerCursor[l.id] || 0;
+  const offset = Math.floor(selected / 100) * 100;
+  const page = l.objects.slice(offset, offset + 100);
+  if (l.objects.length > 100) {
+    const pageButton = (title, index) => {
+      const b = el("button", "", title);
+      b.onclick = () => jump(l.id, index);
+      $("findingList").append(b);
+    };
+    if (offset > 0) pageButton("Previous 100", offset - 100);
+    if (offset + 100 < l.objects.length) pageButton("Next 100", offset + 100);
+  }
+  page.forEach((o, n) => {
+    const j = offset + n;
     const div = el("div", "card"),
       b = el("button"),
       im = el("img"),
       t = el("b", "", "#" + (j + 1));
     im.alt = "Finding " + (j + 1);
-    im.dataset.route = "finding/" + sid + "/" + slide().layers.indexOf(l) + "/" + j;
+    im.dataset.route =
+      "finding/" +
+      sid +
+      "/" +
+      slide().layers.indexOf(l) +
+      "/" +
+      j +
+      "?revision=" +
+      slide().revision;
     if (o.score != null) t.append(el("span", "", Number(o.score).toFixed(2)));
     else if (o.cut || o.unsure) t.append(el("span", "", "Check"));
     b.append(im, t);
@@ -637,7 +1047,14 @@ async function compareModels() {
       strip = el("div");
     row.append(
       title,
-      el("p", "", m.count.toLocaleString("en") + " indexed fields · " + m.dim + " dimensions"),
+      el(
+        "p",
+        "",
+        m.count.toLocaleString("en") +
+          " indexed fields · " +
+          m.dim +
+          " dimensions",
+      ),
     );
     rows.append(row);
     if (size !== m.size || !m.xy[src].some(([a, b]) => a === x && b === y)) {
@@ -666,10 +1083,11 @@ async function compareModels() {
         image(img, "patch/" + k + "/" + hit.slide + "/" + hit.point);
         b.append(
           img,
-          document.createTextNode(lib.slides[hit.slide].label),
+          document.createTextNode(displaySlide(hit.slide)),
           el("span", "", hit.score.toFixed(3)),
         );
         b.onclick = () => {
+          clearFit();
           mid = k;
           $("model").value = String(k);
           data = fresh;
@@ -682,7 +1100,8 @@ async function compareModels() {
         };
         strip.append(b);
       }
-      if (!strip.children.length) row.append(el("p", "", "No matches for this scope."));
+      if (!strip.children.length)
+        row.append(el("p", "", "No matches for this scope."));
       row.append(strip);
     } catch {
       row.append(el("p", "", "Search unavailable."));
@@ -703,13 +1122,16 @@ function focusMatch(r) {
   $("right").classList.remove("open");
   document
     .querySelectorAll("#results .card")
-    .forEach((el, i) => el.classList.toggle("chosen", data.matches[i] === chosen));
+    .forEach((el, i) =>
+      el.classList.toggle("chosen", data.matches[i] === chosen),
+    );
   redraw();
 }
 function compare(hit) {
   const pair = $("pair");
   pair.replaceChildren();
-  $("compareTitle").textContent = "Same field size   ·   cosine " + hit.score.toFixed(3);
+  $("compareTitle").textContent =
+    "Same field size   ·   cosine " + hit.score.toFixed(3);
   for (const [r, t] of [
     [ref, "Reference"],
     [hit, "Match"],
@@ -720,7 +1142,7 @@ function compare(hit) {
     img.alt = t;
     image(img, route(r));
     b.onclick = () => focusMatch(r);
-    block.append(img, el("b", "", t + " · " + lib.slides[r.slide].label), b);
+    block.append(img, el("b", "", t + " · " + displaySlide(r.slide)), b);
     pair.append(block);
   }
   $("compareView").hidden = false;
@@ -734,18 +1156,26 @@ function renderResults() {
   im.alt = "Reference field";
   image(im, route(ref));
   $("referenceImg").replaceChildren(im);
-  $("refLabel").textContent = source.label;
+  $("refLabel").textContent = displaySlide(ref.slide);
   $("refSize").textContent =
-    model().size + " px" + (source.mpp ? " · " + Math.round(model().size * source.mpp) + " µm" : "");
+    model().size +
+    " px" +
+    (source.mpp ? " · " + Math.round(model().size * source.mpp) + " µm" : "");
   $("matchesLabel").textContent = data.matches.length + " closest matches";
   if (!data.matches.length)
-    list.append(el("div", "empty", "No non-overlapping matches in this scope. Try All slides."));
+    list.append(
+      el(
+        "div",
+        "empty",
+        "No non-overlapping matches in this scope. Try All slides.",
+      ),
+    );
   data.matches.forEach((hit, j) => {
     const div = el("div", "card"),
       b = el("button"),
       img = el("img"),
       p = el("button", "pair"),
-      label = el("b", "", lib.slides[hit.slide].label);
+      label = el("b", "", displaySlide(hit.slide));
     img.alt = "Match " + (j + 1);
     image(img, route(hit));
     label.append(el("span", "", hit.score.toFixed(3)));
@@ -760,6 +1190,7 @@ function renderResults() {
   });
 }
 async function search(i, x, y) {
+  setScopeFor(i);
   const seq = ++request;
   try {
     const fresh = await api("search", {
@@ -773,27 +1204,37 @@ async function search(i, x, y) {
     if (request !== seq) return;
     data = fresh;
     ref = { slide: i, point: data.point };
+    anchor = [x, y];
     chosen = null;
     renderResults();
     setMap(mode);
     setTab("matches");
     $("compareView").hidden = true;
     const [a, b] = model().xy[i][ref.point];
-    if (Math.hypot(a - x, b - y) > model().stride * 0.35)
-      toast("Snapped to the nearest indexed field. The square shows the actual query.");
+    if (!useTokens() && Math.hypot(a - x, b - y) > model().stride * 0.35)
+      toast(
+        "Snapped to the nearest indexed field. The square shows the actual query.",
+      );
   } catch {
     if (request === seq)
-      toast("No match here. Pick an indexed area in Features, or try switching off Centre features.");
+      toast(
+        "No match here. Pick an indexed area in Features, or try switching off Centre features.",
+      );
   }
 }
 function repeat() {
-  if (ref) search(ref.slide, ...model().xy[ref.slide][ref.point]);
+  if (ref) search(ref.slide, ...(anchor || model().xy[ref.slide][ref.point]));
   else initial();
 }
 function stats() {
   const m = model();
   $("stats").textContent =
-    m.count.toLocaleString("en") + " fields · " + m.dim + " dimensions · " + m.size + " px";
+    m.count.toLocaleString("en") +
+    " fields in library · " +
+    m.dim +
+    " dimensions · " +
+    m.size +
+    " px";
 }
 function nearest(i, x, y) {
   let d = Infinity,
@@ -820,12 +1261,15 @@ async function changeModel() {
     idx = Number($("model").value),
     i = ref?.slide ?? sid;
   const q = ref ? model().xy[i][ref.point] : [cx, cy];
+  clearFit();
   mid = idx;
   const [, d] = nearest(i, ...q);
   if (ref && (d > 0 || model().size !== lib.models[old].size)) {
     mid = old;
     $("model").value = String(old);
-    toast("No identical field in that model. Select a shared reference from the starting field first.");
+    toast(
+      "No identical field in that model. Select a shared reference from the starting field first.",
+    );
     return;
   }
   data = null;
@@ -835,21 +1279,54 @@ async function changeModel() {
   $("results").replaceChildren();
   $("compareView").hidden = true;
   if (d > 0) await initial();
-  else await search(i, ...q);
+  else await search(i, ...(anchor || q));
   redraw();
 }
 function bindButtons() {
-  document.querySelectorAll("[data-tool]").forEach((b) => (b.onclick = () => setTool(b.dataset.tool)));
-  document.querySelectorAll("[data-map]").forEach((b) => (b.onclick = () => setMap(b.dataset.map)));
-  document.querySelectorAll("[data-tab]").forEach((b) => (b.onclick = () => setTab(b.dataset.tab)));
+  document
+    .querySelectorAll("[data-tool]")
+    .forEach((b) => (b.onclick = () => setTool(b.dataset.tool)));
+  document
+    .querySelectorAll("[data-map]")
+    .forEach((b) => (b.onclick = () => setMap(b.dataset.map)));
+  document
+    .querySelectorAll("[data-tab]")
+    .forEach((b) => (b.onclick = () => setTab(b.dataset.tab)));
   $("scope").onchange = $("centered").onchange = repeat;
   $("model").onchange = changeModel;
   $("opacity").oninput = redraw;
+  $("align").disabled = lib.slides.length < 2;
+  $("align").onclick = () => openAlignment();
+  $("smooth").onchange = () => {
+    if (values) surface = heatSurface(values, smoothMode());
+    redraw();
+  };
+  $("resolution").onchange = () => {
+    fine = $("resolution").value === "token";
+    refreshHeat();
+  };
+  $("mapFinding").onclick = () => {
+    const id = $("findingType").value;
+    const o = slide().layers.find((l) => l.id === id)?.objects[
+      layerCursor[id] || 0
+    ];
+    if (o) pickHeat(sid, o.x, o.y);
+  };
+  $("cases").onchange = () => {
+    setScopeFor(Number($("cases").value), true);
+    setMap("plain");
+    setTab("matches");
+    selectSlide(Number($("cases").value));
+    setMap("sim");
+  };
+  setupContrast();
   $("fit").onclick = () => {
     frame([0, 0, slide().w, slide().h], 0.94);
     latestField = "Whole slide";
     caption();
   };
+  $("overview").onclick = $("fit").onclick;
+  $("reviewBoxes").onchange = redraw;
   $("plus").onclick = () => adjust(zoom * 1.5);
   $("minus").onclick = () => adjust(zoom / 1.5);
   $("zoom").onclick = () => adjust(1);
@@ -896,11 +1373,14 @@ function bindButtons() {
     redraw();
   };
   $("export").onclick = async () => {
-    if (!marks().length) return toast("Draw a region or measure a distance on this slide first.");
+    if (!marks().length)
+      return toast("Draw a region or measure a distance on this slide first.");
     const i = sid;
     try {
       const json = await api("export", { slide: i, drawings: marks() });
-      const url = URL.createObjectURL(new Blob([JSON.stringify(json)], { type: "application/geo+json" }));
+      const url = URL.createObjectURL(
+        new Blob([JSON.stringify(json)], { type: "application/geo+json" }),
+      );
       const a = el("a");
       a.href = url;
       a.download = "regions-" + (i + 1) + ".geojson";
@@ -927,10 +1407,7 @@ function inspect(x, y, u, v) {
             d = dist;
           }
         }
-  if (!text && mode === "sim" && data) {
-    const [k, dist] = nearest(sid, x, y);
-    if (dist < model().stride * 0.7) text = "Cosine " + data.scores[sid][k].toFixed(3);
-  }
+  if (!text) text = nearestScore(x, y);
   $("hover").hidden = !text;
   if (text) {
     $("hover").textContent = text;
@@ -955,7 +1432,11 @@ function pointers() {
     canvas.classList.add("active");
     $("hover").hidden = true;
     if (tool === "ruler" || tool === "box")
-      drag.mark = { kind: tool, label: $("category").value, points: [x, y, x, y] };
+      drag.mark = {
+        kind: tool,
+        label: $("category").value,
+        points: [x, y, x, y],
+      };
     $("left").classList.remove("open");
     $("right").classList.remove("open");
   };
@@ -982,8 +1463,15 @@ function pointers() {
     const [u, v] = cursor(e);
     canvas.classList.remove("active");
     if (drag.tool === "pick") {
-      search(sid, ...world(u, v));
+      pickHeat(sid, ...world(u, v));
       setTool("pan");
+    } else if (
+      drag.tool === "pan" &&
+      mode === "sim" &&
+      tab !== "cells" &&
+      Math.hypot(u - drag.u, v - drag.v) < 3
+    ) {
+      pickHeat(sid, ...world(u, v));
     } else if (drag.mark) {
       const m = drag.mark;
       const [x, y, a, b] = m.points;
@@ -1005,7 +1493,7 @@ function pointers() {
     redraw();
   };
   canvas.ondblclick = (e) => {
-    if (tool === "pan") search(sid, ...world(...cursor(e)));
+    if (tool === "pan" && mode !== "sim") pickHeat(sid, ...world(...cursor(e)));
   };
   mini.onclick = (e) => {
     const r = mini.getBoundingClientRect();
@@ -1018,7 +1506,7 @@ function pointers() {
       e.altKey ||
       e.ctrlKey ||
       e.metaKey ||
-      $("guide").open ||
+      document.querySelector("dialog[open]") ||
       ["INPUT", "SELECT"].includes(e.target.tagName)
     )
       return;
@@ -1047,14 +1535,37 @@ function pointers() {
     }
   };
 }
+const knownLayers = new Set();
 async function start() {
   if (!token) {
-    $("loadText").textContent = "Open the private link from your server terminal to start this session.";
+    $("loadText").textContent =
+      "Open the private link from your server terminal to start this session.";
     return;
   }
   try {
-    lib = await api("library");
-    $("study").textContent = lib.label;
+    lib = await api("library?view=1");
+    if (lib.intake) {
+      $("intakeOpen").hidden = false;
+      window.setupIntake({
+        api,
+        token,
+        workspace: workspaceKey,
+        dirty: () => Object.values(drawing).some((a) => a.length),
+      });
+    }
+    if (workspaceKey) {
+      $("casePanel").firstChild.textContent = "Current biopsy";
+      $("cases").ariaLabel = "Current biopsy";
+      $("scope").querySelector("[value=other]").hidden = true;
+      $("scope").querySelector("[value=other]").disabled = true;
+    }
+    // Case libraries use the short study title as a product prefix.
+    const [study, ...parts] = lib.label.split(" · ");
+    const named = lib.cases?.length && parts.length && study.length <= 16;
+    const brand = $("brandName").textContent;
+    $("brandName").textContent = brand;
+    document.title = brand + " · Tissue explorer";
+    $("study").textContent = named ? parts.join(" · ") : lib.label;
     $("disclaimer").textContent = lib.notice;
     $("provenance").textContent = lib.notice;
     selectOptions(
@@ -1070,7 +1581,43 @@ async function start() {
       $("scope").querySelector("[value=other]").disabled = true;
     }
     stats();
+    if (lib.cases?.length) {
+      $("casePanel").hidden = false;
+      selectOptions(
+        $("cases"),
+        lib.cases.flatMap((s, i) => {
+          if (lib.cases.indexOf(s) !== i) return [];
+          const n = groupMembers(i).length;
+          return [
+            [
+              s
+                ? n > 1
+                  ? s + " · " + n + " slides"
+                  : displaySlide(i)
+                : "Review examples",
+              i,
+            ],
+          ];
+        }),
+      );
+      setScopeFor(0, true);
+      if (lib.cases.some((_, i) => grouped(i)))
+        $("scope").querySelector("[value=other]").textContent =
+          "Other patients";
+    }
+    for (const s of lib.slides) {
+      for (const l of s.layers) knownLayers.add(l.id);
+      for (const id of s.defaultOff || []) knownLayers.add(id);
+    }
+    hidden = new Set(
+      lib.slides.flatMap(
+        (s) =>
+          s.defaultOff ||
+          s.layers.filter((l) => l.defaultHidden).map((l) => l.id),
+      ),
+    );
     slideList();
+    initCells();
     resize();
     new ResizeObserver(resize).observe($("stage"));
     bindButtons();
@@ -1078,13 +1625,18 @@ async function start() {
     switchSlide(0);
     home();
     setTool("pan");
-    setMap("plain");
+    setMap(lib.models.some((m) => m.detailStride) ? "sim" : "plain");
     setTab("matches");
     $("loading").hidden = true;
     await initial();
+    if (lib.liveLayers) {
+      setInterval(checkUpdates, 30000);
+      document.addEventListener("visibilitychange", checkUpdates);
+    }
   } catch (e) {
     if (e.message !== "401")
-      $("loadText").textContent = "Library unavailable. Check your connection and reopen the access link.";
+      $("loadText").textContent =
+        "Library unavailable. Check your connection and reopen the access link.";
   }
 }
 start();

@@ -89,7 +89,7 @@ class Index:
         return p
 
     def search(self, slide, point, centered, scope):
-        if type(centered) is not bool or scope not in ("all", "other", "same"):
+        if type(centered) is not bool or scope not in ("all", "other", "same", "related"):
             raise ValueError("Invalid options")
         bank = self.centered if centered else self.raw
         query = bank[checked_int(slide, len(bank))][checked_int(point, len(bank[slide]))]
@@ -106,6 +106,11 @@ class Index:
             ):
                 continue
             if scope == "same" and i != slide:
+                continue
+            if scope == "related" and (
+                i == slide or not self.items[slide].specimen
+                or self.items[i].specimen != self.items[slide].specimen
+            ):
                 continue
             selected = []
             for j in np.argsort(-sim, kind="stable"):

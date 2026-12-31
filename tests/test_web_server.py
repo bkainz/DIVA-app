@@ -232,6 +232,9 @@ def test_cosine_scope_and_overlap():
     assert [m["score"] for m in same["matches"]] == pytest.approx([1, 0.8, 0], abs=1e-6)
     assert {m["slide"] for m in model.search(0, 0, False, "other")["matches"]} == {2}
     assert {m["slide"] for m in model.search(0, 0, False, "all")["matches"]} == {0, 1, 2}
+    assert {m["slide"] for m in model.search(0, 0, False, "related")["matches"]} == {1}
+    items[0].specimen = items[1].specimen = ""
+    assert not model.search(0, 0, False, "related")["matches"]
     for center in (True, False):
         result = model.search(0, 0, center, "all")
         vectors = np.array(model.vectors[0], dtype=float)
@@ -403,6 +406,32 @@ def test_private_link_socket_is_loopback_only_and_rejects_shared_directories(tmp
     folder.chmod(0o750)
     with pytest.raises(ValueError):
         server.serve(items, [model], "Example", port=PORT, link_socket=path)
+
+
+def test_lazy_overlays_keep_old_thumbnails_and_detect_replacement():
+    async def check():
+        items, model = library()
+        items[1].layers = [dict(id="dots", defaultHidden=True, objects=[dict(x=90, y=70)])]
+        async with client_for(items, model) as c:
+            data = await (await c.get("/api/library?view=1")).json()
+            deferred = data["slides"][1]
+            assert deferred["deferred"] and deferred["layers"] == []
+            assert deferred["defaultOff"] == ["dots"]
+            original = await (await c.get("/api/overlays/1")).json()
+            assert original["revision"] == 0 and original["layers"] == items[1].layers
+            items[1].layers = [dict(id="boxes", objects=[dict(x=410, y=320)])]
+            changed = await (await c.get("/api/changes")).json()
+            assert changed == dict(revisions=[0, 1, 0], strides=[None])
+            assert (await (await c.get("/api/overlays/1")).json())["revision"] == 1
+            for version, x in [(1, 410), (0, 90)]:
+                r = await c.get(f"/api/finding/1/0/0?revision={version}")
+                assert r.status == 200 and items[1].slide.calls[-1][1] == x - 35
+            for url in ("/api/overlays/-1", "/api/overlays/3", "/api/finding/1/0/0?revision=2"):
+                assert (await c.get(url)).status == 400
+            for url in ("/api/changes", "/api/overlays/1"):
+                assert (await c.get(url, headers={"Authorization": "Bearer invalid"})).status == 401
+
+    asyncio.run(check())
 
 
 def test_constant_fields_dont_become_false_matches():
